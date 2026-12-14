@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/segmentio/terraform-provider-kubeapply/pkg/util"
 	log "github.com/sirupsen/logrus"
@@ -131,6 +132,7 @@ func (k *OrderedClient) Apply(
 			ctx,
 			args,
 			k.extraEnv,
+			false,
 		)
 	}
 	return nil, runKubectl(
@@ -211,6 +213,7 @@ func (k *OrderedClient) Diff(
 		ctx,
 		args,
 		envVars,
+		structured,
 	)
 }
 
@@ -279,6 +282,7 @@ func (k *OrderedClient) Delete(
 			ctx,
 			args,
 			nil,
+			false,
 		)
 		if err != nil {
 			return results, err
@@ -310,6 +314,7 @@ func runKubectlOutput(
 	ctx context.Context,
 	args []string,
 	extraEnv []string,
+	separateStderr bool,
 ) ([]byte, error) {
 	kubectlPath, err := exec.LookPath("kubectl")
 	if err != nil {
@@ -323,5 +328,18 @@ func runKubectlOutput(
 	envVars = append(envVars, extraEnv...)
 	cmd.Env = envVars
 
-	return cmd.CombinedOutput()
+	if !separateStderr {
+		return cmd.CombinedOutput()
+	}
+
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	if err != nil {
+		return append(stdout, stderr.Bytes()...), err
+	}
+	if stderr.Len() > 0 {
+		log.Warnf("[kubectl] %s", strings.TrimSpace(stderr.String()))
+	}
+	return stdout, nil
 }

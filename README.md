@@ -47,6 +47,13 @@ See the
 
 ## Debugging
 
+### Warnings during structured diffs
+
+When a structured diff succeeds, `kubectl` stderr is written to the provider logs
+instead of the diff. Terraform may not show these warnings in normal plan output.
+To inspect provider logs, run the plan with `TF_LOG=DEBUG` and optionally set
+`TF_LOG_PATH` to write the logs to a file. Debug logs can contain sensitive data.
+
 ### Provider implementation
 
 The provider code can be debugged locally by running with the `--debug-server` flag:
